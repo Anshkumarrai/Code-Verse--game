@@ -1,0 +1,163 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.gamerTag is string && data.gamerTag.size() >= 1 && data.gamerTag.size() <= 32 &&
+        data.wishlistActive is bool &&
+        data.preferredEdition is string && data.preferredEdition in ['STANDARD', 'DELUXE'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLibraryItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.gameSlug is string && data.gameSlug.size() >= 1 && data.gameSlug.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.edition is string && data.edition in ['STANDARD', 'DELUXE'] &&
+        data.status is string && data.status in ['WISHLISTED', 'PREORDER_PENDING', 'PREORDERED', 'READY_TO_PRELOAD'] &&
+        data.favoriteFlag is bool &&
+        data.hoursPlayed is int && data.hoursPlayed >= 0 && data.hoursPlayed <= 10000 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPreorderMandate(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.gameSlug is string && data.gameSlug.size() >= 1 && data.gameSlug.size() <= 64 &&
+        data.edition is string && data.edition in ['STANDARD', 'DELUXE'] &&
+        data.amountInr is number &&
+        ((data.edition == 'STANDARD' && data.amountInr == 676.94) ||
+         (data.edition == 'DELUXE' && data.amountInr == 1206.24)) &&
+        data.upiId is string && data.upiId == 'anshkumarrair-1@okaxis' &&
+        data.mandateRef is string && data.mandateRef.size() >= 6 && data.mandateRef.size() <= 64 &&
+        data.mandateRef.matches('^[a-zA-Z0-9_\\-]+$') &&
+        (!('utrReference' in data) || (data.utrReference is string && data.utrReference.size() >= 6 && data.utrReference.size() <= 40)) &&
+        data.mandateFrequency is string && data.mandateFrequency in ['ONE_TIME', 'RELEASE_RESERVATION'] &&
+        data.status is string && data.status in ['AWAITING_PAYMENT', 'VERIFICATION_SUBMITTED', 'CONFIRMED', 'CANCELLED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. Private Player Profile
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'gamerTag', 'wishlistActive', 'preferredEdition', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'gamerTag', 'wishlistActive', 'preferredEdition', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'gamerTag', 'wishlistActive', 'preferredEdition', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Personal Game Library Subcollection
+      match /library/{gameId} {
+        allow get: if isOwner(userId) && isValidId(gameId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(gameId) &&
+          incoming().keys().hasAll(['userId', 'gameSlug', 'title', 'edition', 'status', 'favoriteFlag', 'hoursPlayed', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'gameSlug', 'title', 'edition', 'status', 'favoriteFlag', 'hoursPlayed', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidLibraryItem(incoming(), userId) &&
+          incoming().status in ['WISHLISTED', 'PREORDER_PENDING'];
+
+        allow update: if isOwner(userId) &&
+          isValidId(gameId) &&
+          isValidLibraryItem(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().gameSlug == existing().gameSlug &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (incoming().status in ['WISHLISTED', 'PREORDER_PENDING'] &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['edition', 'status', 'favoriteFlag', 'notes', 'updatedAt'])) ||
+            (incoming().status == existing().status &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['favoriteFlag', 'notes', 'hoursPlayed', 'updatedAt']))
+          );
+
+        allow delete: if isOwner(userId) && isValidId(gameId);
+      }
+
+      // 3. UPI Pre-Order Mandate Subcollection
+      match /preorders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(orderId) &&
+          incoming().keys().hasAll(['userId', 'gameSlug', 'edition', 'amountInr', 'upiId', 'mandateRef', 'mandateFrequency', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'gameSlug', 'edition', 'amountInr', 'upiId', 'mandateRef', 'utrReference', 'mandateFrequency', 'status', 'createdAt', 'updatedAt']) &&
+          isValidPreorderMandate(incoming(), userId) &&
+          incoming().status == 'AWAITING_PAYMENT';
+
+        // Clients can only submit a UTR reference for verification or cancel an unconfirmed order.
+        // Confirmed and Cancelled orders are terminal. Self-confirming is strictly forbidden.
+        allow update: if isOwner(userId) &&
+          isValidId(orderId) &&
+          isValidPreorderMandate(incoming(), userId) &&
+          existing().status in ['AWAITING_PAYMENT', 'VERIFICATION_SUBMITTED'] &&
+          incoming().userId == existing().userId &&
+          incoming().gameSlug == existing().gameSlug &&
+          incoming().edition == existing().edition &&
+          incoming().amountInr == existing().amountInr &&
+          incoming().upiId == existing().upiId &&
+          incoming().mandateRef == existing().mandateRef &&
+          incoming().mandateFrequency == existing().mandateFrequency &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (incoming().status == 'VERIFICATION_SUBMITTED' &&
+             'utrReference' in incoming() &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['utrReference', 'status', 'updatedAt'])) ||
+            (existing().status == 'AWAITING_PAYMENT' &&
+             incoming().status == 'CANCELLED' &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+
+        allow delete: if false;
+      }
+    }
+  }
+}

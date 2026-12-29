@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Code Verse</string>
+    <string name="brand_studio">Code Verse Studios</string>
+    <string name="game_title">Lost Half Moon of Shiv</string>
+    <string name="official_site_url">https://sites.google.com/view/losthalfmoonofshiv-officialgam/full-page-embed</string>
+    <string name="nav_blog">Story</string>
+    <string name="nav_store">Store</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_account">Account</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="open_official_site">Visit Official Website</string>
+    <string name="preorder_now">Pre-Order via UPI</string>
+    <string name="copy_upi_id">Copy UPI ID</string>
+    <string name="open_upi_app">Open UPI App</string>
+    <string name="create_mandate">Lock Pre-Order Mandate</string>
+    <string name="submit_utr">Submit Payment Reference</string>
+</resources>

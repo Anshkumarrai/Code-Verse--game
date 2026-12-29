@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile scoped privately under /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional private player email address."
+        },
+        "gamerTag": {
+          "type": "string",
+          "description": "Launcher handle shown in the player's library."
+        },
+        "wishlistActive": {
+          "type": "boolean",
+          "description": "Whether Lost Half Moon of Shiv is wishlisted."
+        },
+        "preferredEdition": {
+          "type": "string",
+          "enum": ["STANDARD", "DELUXE"],
+          "description": "Selected default pre-order edition."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; clients must write FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp; clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "gamerTag",
+        "wishlistActive",
+        "preferredEdition",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "A game or edition entry inside the player's personal launcher library.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "gameSlug": {
+          "type": "string",
+          "description": "Canonical identifier slug for the game."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the game."
+        },
+        "edition": {
+          "type": "string",
+          "enum": ["STANDARD", "DELUXE"],
+          "description": "Edition associated with this library entry."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WISHLISTED", "PREORDER_PENDING", "PREORDERED", "READY_TO_PRELOAD"],
+          "description": "Current launcher status for this game."
+        },
+        "favoriteFlag": {
+          "type": "boolean",
+          "description": "Whether the player pinned this title as a favorite."
+        },
+        "hoursPlayed": {
+          "type": "integer",
+          "description": "Total logged playtime hours."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional personal launcher notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; clients must write FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp; clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "gameSlug",
+        "title",
+        "edition",
+        "status",
+        "favoriteFlag",
+        "hoursPlayed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PreorderMandate": {
+      "title": "PreorderMandate",
+      "description": "UPI mandate and pre-order reservation record locked to official edition pricing and payee UPI ID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the buyer."
+        },
+        "gameSlug": {
+          "type": "string",
+          "description": "Canonical game slug."
+        },
+        "edition": {
+          "type": "string",
+          "enum": ["STANDARD", "DELUXE"],
+          "description": "Pre-ordered edition tier."
+        },
+        "amountInr": {
+          "type": "number",
+          "description": "Locked edition price in INR (676.94 for STANDARD, 1206.24 for DELUXE)."
+        },
+        "upiId": {
+          "type": "string",
+          "description": "Official payee UPI ID (anshkumarrair-1@okaxis)."
+        },
+        "mandateRef": {
+          "type": "string",
+          "description": "Generated mandate reservation reference code."
+        },
+        "utrReference": {
+          "type": "string",
+          "description": "Optional 12-digit UPI UTR or transaction reference submitted after payment."
+        },
+        "mandateFrequency": {
+          "type": "string",
+          "enum": ["ONE_TIME", "RELEASE_RESERVATION"],
+          "description": "UPI mandate execution type."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["AWAITING_PAYMENT", "VERIFICATION_SUBMITTED", "CONFIRMED", "CANCELLED"],
+          "description": "Pre-order verification state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; clients must write FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp; clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "gameSlug",
+        "edition",
+        "amountInr",
+        "upiId",
+        "mandateRef",
+        "mandateFrequency",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile document owned strictly by userId."
+    },
+    "/users/{userId}/library/{gameId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Personal game library subcollection isolated per user."
+    },
+    "/users/{userId}/preorders/{orderId}": {
+      "schema": { "$ref": "#/entities/PreorderMandate" },
+      "description": "UPI pre-order mandate records isolated per user."
+    }
+  }
+}

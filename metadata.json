@@ -1,0 +1,6 @@
+{
+  "name": "Code Verse",
+  "description": "Steam-style game launcher, developer blog, library, and UPI pre-order hub for Lost Half Moon of Shiv by Code Verse Studios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
